@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: Сервис аналитики
+  version: 1.0.0
+security:
+- bearerAuth: []
+paths:
+  /reports/routes:
+    get:
+      operationId: getRouteReport
+      x-scenarios:
+      - S5
+      description: Период [from, to) задается в пределах хранения истории, from < to. Для kind=route обязателен
+        courier_id. Для kind=zone обязательны четыре границы области, нижние границы не больше верхних.
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - route
+          - zone
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: courier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: min_lat
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: max_lat
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: min_lon
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      - name: max_lon
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RouteReport'
+                - $ref: '#/components/schemas/ZoneReport'
+        '400':
+          description: Неверные параметры или тело запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен отсутствует или недействителен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Операция недоступна для роли вызывающего.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Превышен лимит запросов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис или его зависимость временно недоступны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Токен пользователя. Шлюз передает токен соответствующему сервису.
+  schemas:
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    Position:
+      type: object
+      required:
+      - lat
+      - lon
+      - ts
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        ts:
+          type: string
+          format: date-time
+    RouteReport:
+      type: object
+      required:
+      - kind
+      - points
+      properties:
+        kind:
+          type: string
+          enum:
+          - route
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/Position'
+    ZoneReport:
+      type: object
+      required:
+      - kind
+      - point_count
+      - courier_count
+      properties:
+        kind:
+          type: string
+          enum:
+          - zone
+        point_count:
+          type: integer
+          format: int64
+          minimum: 0
+        courier_count:
+          type: integer
+          format: int64
+          minimum: 0
