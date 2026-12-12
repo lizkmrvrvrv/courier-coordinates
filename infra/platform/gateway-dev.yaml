@@ -1,0 +1,18 @@
+service:
+  type: LoadBalancer
+  ports:
+  - name: https
+    port: 443
+    targetPort: 443
+    protocol: TCP
+autoscaling:
+  enabled: false
+replicaCount: 1
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+topologySpreadConstraints: []
+labels:
+  istio: ingressgateway
+  app: istio-ingressgateway

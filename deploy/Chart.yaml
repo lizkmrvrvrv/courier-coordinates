@@ -1,0 +1,13 @@
+apiVersion: v2
+name: courier
+type: application
+version: 0.1.0
+dependencies:
+  - name: api-gateway
+    version: 0.1.0
+  - name: position-ingest
+    version: 0.1.0
+  - name: position-read
+    version: 0.1.0
+  - name: analytics
+    version: 0.1.0
