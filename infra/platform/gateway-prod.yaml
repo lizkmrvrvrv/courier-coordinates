@@ -1,0 +1,25 @@
+service:
+  type: LoadBalancer
+  ports:
+  - name: https
+    port: 443
+    targetPort: 443
+    protocol: TCP
+autoscaling:
+  enabled: false
+replicaCount: 3
+resources:
+  requests:
+    cpu: '2'
+    memory: 1Gi
+topologySpreadConstraints:
+- maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: DoNotSchedule
+  nodeTaintsPolicy: Honor
+  labelSelector:
+    matchLabels:
+      app: istio-ingressgateway
+labels:
+  istio: ingressgateway
+  app: istio-ingressgateway

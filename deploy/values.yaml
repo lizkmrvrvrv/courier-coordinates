@@ -1,0 +1,3 @@
+global:
+  registry: registry.example.com/courier
+  tag: "1.0.0"
