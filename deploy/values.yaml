@@ -1,0 +1,37 @@
+global:
+  registry: registry.example.com/courier
+  tag: "1.0.0"
+
+# Один внешний запрос и соответствующий вызов из API gateway.
+routes:
+  - name: submit-positions
+    method: POST
+    uri: {exact: /positions/batch}
+    deadline: 300ms
+    service: position-ingest
+    grpcPath: /courier.ingest.v1.PositionIngest/SubmitPositions
+    timeout: 280ms
+  - name: order-position
+    method: GET
+    uri: {regex: '^/orders/[^/]+/position$'}
+    deadline: 250ms
+    service: position-read
+    timeout: 230ms
+  - name: area-positions
+    method: GET
+    uri: {exact: /positions}
+    deadline: 600ms
+    service: position-read
+    timeout: 560ms
+  - name: recent-route
+    method: GET
+    uri: {regex: '^/couriers/[^/]+/recent-route$'}
+    deadline: 800ms
+    service: position-read
+    timeout: 760ms
+  - name: route-report
+    method: GET
+    uri: {exact: /reports/routes}
+    deadline: 30s
+    service: analytics
+    timeout: 29700ms

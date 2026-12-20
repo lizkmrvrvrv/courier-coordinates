@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package courier.ingest.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+service PositionIngest {
+  // S1
+  // Допускают повтор: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
+  // Без повтора: INVALID_ARGUMENT, UNAUTHENTICATED, PERMISSION_DENIED
+  rpc SubmitPositions(SubmitPositionsRequest) returns (SubmitPositionsResponse) {
+    option (google.api.http) = {
+      post: "/positions/batch"
+      body: "*"
+    };
+  }
+}
+
+message SubmitPositionsRequest {
+  repeated Point points = 1;
+}
+
+message Point {
+  string point_id = 1;                   
+  google.protobuf.Timestamp ts = 2;
+  optional double lat = 3;
+  optional double lon = 4;
+  optional double speed_mps = 5;
+  optional double accuracy_m = 6;
+}
+
+message SubmitPositionsResponse {
+  string status = 1;
+}

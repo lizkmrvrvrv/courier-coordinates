@@ -1,0 +1,37 @@
+{{- range $service := list "api-gateway" "position-ingest" "position-read" "analytics" }}
+{{- $ingress := eq $service "api-gateway" }}
+{{- $host := printf "%s.%s.svc.cluster.local" $service $.Release.Namespace }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ ternary "courier" $service $ingress }}
+spec:
+  hosts:
+    - {{ ternary $.Values.host $host $ingress | quote }}
+  gateways:
+    - {{ ternary "courier" "mesh" $ingress }}
+  http:
+    {{- range $route := $.Values.routes }}
+    {{- if or $ingress (eq $route.service $service) }}
+    - name: {{ $route.name }}
+      match:
+        - method:
+            exact: {{ $route.method }}
+          uri:
+            {{- if and (not $ingress) $route.grpcPath }}
+            exact: {{ $route.grpcPath }}
+            {{- else }}
+            {{- toYaml $route.uri | nindent 12 }}
+            {{- end }}
+      route:
+        - destination:
+            host: {{ $host }}
+            port:
+              number: {{ index $.Values $service "port" }}
+      timeout: {{ ternary $route.deadline $route.timeout $ingress }}
+      retries:
+        attempts: 0
+    {{- end }}
+    {{- end }}
+{{- end }}

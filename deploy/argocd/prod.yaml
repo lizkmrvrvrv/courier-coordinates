@@ -1,0 +1,125 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: courier-apps-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/lizkmrvrvrv/courier-coordinates.git
+  destinations:
+    - server: https://k8s.prod.courier.example.com
+      namespace: courier
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: "apps"
+      kind: Deployment
+    - group: "networking.istio.io"
+      kind: Gateway
+    - group: "networking.istio.io"
+      kind: VirtualService
+    - group: "networking.istio.io"
+      kind: DestinationRule
+    - group: "security.istio.io"
+      kind: PeerAuthentication
+    - group: "policy"
+      kind: PodDisruptionBudget
+    - group: "autoscaling"
+      kind: HorizontalPodAutoscaler
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: courier-apps-prod
+  namespace: argocd
+spec:
+  project: courier-apps-prod
+  source:
+    repoURL: https://github.com/lizkmrvrvrv/courier-coordinates.git
+    targetRevision: refs/heads/hw-4
+    path: deploy
+    helm:
+      releaseName: courier
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://k8s.prod.courier.example.com
+    namespace: courier
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      namespace: courier
+      name: position-ingest
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: courier-telemetry-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/lizkmrvrvrv/courier-coordinates.git
+  destinations:
+    - server: https://k8s.prod.courier.example.com
+      namespace: istio-ingress
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: "telemetry.istio.io"
+      kind: Telemetry
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: courier-telemetry-prod
+  namespace: argocd
+spec:
+  project: courier-telemetry-prod
+  source:
+    repoURL: https://github.com/lizkmrvrvrv/courier-coordinates.git
+    targetRevision: refs/heads/hw-4
+    path: deploy/telemetry
+  destination:
+    server: https://k8s.prod.courier.example.com
+    namespace: istio-ingress
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: courier-monitoring-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/lizkmrvrvrv/courier-coordinates.git
+  destinations:
+    - server: https://k8s.prod.courier.example.com
+      namespace: monitoring
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: "monitoring.coreos.com"
+      kind: PodMonitor
+    - group: "monitoring.coreos.com"
+      kind: PrometheusRule
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: courier-monitoring-prod
+  namespace: argocd
+spec:
+  project: courier-monitoring-prod
+  source:
+    repoURL: https://github.com/lizkmrvrvrv/courier-coordinates.git
+    targetRevision: refs/heads/hw-4
+    path: monitoring
+    directory:
+      recurse: true
+      include: "{scrape/*.yaml,rules/*.yaml}"
+  destination:
+    server: https://k8s.prod.courier.example.com
+    namespace: monitoring
