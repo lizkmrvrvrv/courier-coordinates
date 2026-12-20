@@ -1,0 +1,124 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: courier-s1
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: courier.s1.window
+      interval: 15m
+      rules:
+        - record: courier_s1:availability_bad:ratio_30d
+          expr: |
+            (
+              sum(rate(istio_requests_total{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|408|429|5.."
+              }[30d])) or vector(0)
+            )
+            /
+            (
+              sum(rate(istio_requests_total{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|2..|408|429|5.."
+              }[30d])) > 0
+            )
+        - record: courier_s1:latency_bad:ratio_30d
+          expr: |
+            1 -
+            sum(rate(istio_request_duration_milliseconds_bucket{
+              scrape_source="courier-ingress", reporter="source", scenario="S1",
+              response_code=~"0|2..|408|429|5..", le=~"300([.]0+)?"
+            }[30d]))
+            /
+            (
+              sum(rate(istio_request_duration_milliseconds_bucket{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|2..|408|429|5..", le="+Inf"
+              }[30d])) > 0
+            )
+    - name: courier.s1.burn
+      interval: 30s
+      rules:
+        - record: courier_s1:availability_bad:ratio_1h
+          expr: |
+            (
+              sum(rate(istio_requests_total{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|408|429|5.."
+              }[1h])) or vector(0)
+            )
+            /
+            (
+              sum(rate(istio_requests_total{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|2..|408|429|5.."
+              }[1h])) > 0
+            )
+        - record: courier_s1:latency_bad:ratio_1h
+          expr: |
+            1 -
+            sum(rate(istio_request_duration_milliseconds_bucket{
+              scrape_source="courier-ingress", reporter="source", scenario="S1",
+              response_code=~"0|2..|408|429|5..", le=~"300([.]0+)?"
+            }[1h]))
+            /
+            (
+              sum(rate(istio_request_duration_milliseconds_bucket{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|2..|408|429|5..", le="+Inf"
+              }[1h])) > 0
+            )
+        - record: courier_s1:availability_bad:ratio_5m
+          expr: |
+            (
+              sum(rate(istio_requests_total{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|408|429|5.."
+              }[5m])) or vector(0)
+            )
+            /
+            (
+              sum(rate(istio_requests_total{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|2..|408|429|5.."
+              }[5m])) > 0
+            )
+        - record: courier_s1:latency_bad:ratio_5m
+          expr: |
+            1 -
+            sum(rate(istio_request_duration_milliseconds_bucket{
+              scrape_source="courier-ingress", reporter="source", scenario="S1",
+              response_code=~"0|2..|408|429|5..", le=~"300([.]0+)?"
+            }[5m]))
+            /
+            (
+              sum(rate(istio_request_duration_milliseconds_bucket{
+                scrape_source="courier-ingress", reporter="source", scenario="S1",
+                response_code=~"0|2..|408|429|5..", le="+Inf"
+              }[5m])) > 0
+            )
+        - alert: CourierS1AvailabilityBurnRate
+          expr: |
+            (courier_s1:availability_bad:ratio_1h > 14.4 * 0.0005)
+            and
+            (courier_s1:availability_bad:ratio_5m > 14.4 * 0.0005)
+          labels:
+            severity: page
+            scenario: S1
+          annotations:
+            summary: S1 — падает доступность приёма координат
+            description: За 1 ч и за 5 мин ошибки превышают 0,72% запросов. Проверьте ответы 429, 5xx и таймауты шлюза.
+        - alert: CourierS1LatencyBurnRate
+          expr: |
+            (courier_s1:latency_bad:ratio_1h > 14.4 * 0.01)
+            and
+            (courier_s1:latency_bad:ratio_5m > 14.4 * 0.01)
+          labels:
+            severity: page
+            scenario: S1
+          annotations:
+            summary: S1 — растёт задержка приёма координат
+            description: За 1 ч и за 5 мин более 14,4% запросов длятся дольше 300 мс. Проверьте position-ingest и время COMMIT.

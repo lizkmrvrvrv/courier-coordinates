@@ -1,0 +1,24 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: courier-ingress
+  namespace: istio-ingress
+spec:
+  selector:
+    matchLabels:
+      istio: ingressgateway
+      app: istio-ingressgateway
+  metrics:
+    - providers:
+        - name: prometheus
+      overrides:
+        - match:
+            metric: REQUEST_COUNT
+          tagOverrides: &scenario
+            scenario:
+              operation: UPSERT
+              value: >-
+                request.method == 'POST' && request.url_path == '/positions/batch' ? 'S1' : 'other'
+        - match:
+            metric: REQUEST_DURATION
+          tagOverrides: *scenario

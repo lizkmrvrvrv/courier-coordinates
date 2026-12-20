@@ -22,11 +22,16 @@ prometheusOperator:
 prometheus:
   enabled: true
   prometheusSpec:
+    alertingEndpoints:
+      - namespace: monitoring
+        name: alertmanager
+        port: web
+        apiVersion: v2
     resources:
       requests:
         cpu: 1500m
         memory: 6Gi
-    retention: 10d
+    retention: 31d
     storageSpec:
       volumeClaimTemplate:
         spec:
@@ -35,4 +40,4 @@ prometheus:
           - ReadWriteOnce
           resources:
             requests:
-              storage: 100Gi
+              storage: 200Gi

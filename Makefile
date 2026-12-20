@@ -32,3 +32,7 @@ check-dev check-prod: check-%:
 		     deploy && /name: .*operator$$/ {op=1} /^kind: Prometheus$$/ {prom=1} \
 		     /^  name: (prometheuses|servicemonitors|podmonitors|prometheusrules)\.monitoring\.coreos\.com$$/ {crd[$$2]=1} \
 		     END {exit !(op && prom && length(crd)==4)}'
+
+.PHONY: check-hw4
+check-hw4:
+	bash scripts/check-hw4.sh $(K8S)

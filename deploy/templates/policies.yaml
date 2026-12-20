@@ -1,0 +1,42 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: courier-metrics
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: courier
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "9091":
+      mode: DISABLE
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: position-read
+spec:
+  host: position-read.{{ .Release.Namespace }}.svc.cluster.local
+  trafficPolicy:
+    loadBalancer:
+      simple: LEAST_REQUEST
+    connectionPool:
+      tcp:
+        maxConnections: 256
+      http:
+        http1MaxPendingRequests: 64
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 5s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 25
+      minHealthPercent: 50

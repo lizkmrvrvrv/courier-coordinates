@@ -1,0 +1,30 @@
+rule_files:
+  - platform.rules.yaml
+evaluation_interval: 3m
+
+tests:
+  - name: Четыре непересекающихся класса ответов API Kubernetes
+    interval: 1m
+    input_series:
+      - series: 'apiserver_request_total{job="apiserver",verb="GET",code="101"}'
+        values: '0+1x60'
+      - series: 'apiserver_request_total{job="apiserver",verb="GET",code="200"}'
+        values: '0+2x60'
+      - series: 'apiserver_request_total{job="apiserver",verb="GET",code="304"}'
+        values: '0+3x60'
+      - series: 'apiserver_request_total{job="apiserver",verb="GET",code="429"}'
+        values: '0+4x60'
+      - series: 'apiserver_request_total{job="apiserver",verb="GET",code="503"}'
+        values: '0+5x60'
+    promql_expr_test:
+      - expr: code_verb:apiserver_request_total:increase1h
+        eval_time: 1h
+        exp_samples:
+          - labels: 'code_verb:apiserver_request_total:increase1h{verb="GET",code="200"}'
+            value: 120
+          - labels: 'code_verb:apiserver_request_total:increase1h{verb="GET",code="304"}'
+            value: 180
+          - labels: 'code_verb:apiserver_request_total:increase1h{verb="GET",code="429"}'
+            value: 240
+          - labels: 'code_verb:apiserver_request_total:increase1h{verb="GET",code="503"}'
+            value: 300

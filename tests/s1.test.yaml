@@ -1,0 +1,125 @@
+rule_files:
+  - s1.rules.yaml
+evaluation_interval: 1m
+fuzzy_compare: true
+
+tests:
+  - name: Успешные запросы без ряда ошибок, чужой трафик и ожидаемые отказы
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200"}'
+        values: '0+100x60'
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="other",response_code="500"}'
+        values: '0+100x60'
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="403"}'
+        values: '0+100x60'
+      - series: 'istio_requests_total{reporter="source",scenario="S1",response_code="503"}'
+        values: '0+100x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="300.0"}'
+        values: '0+100x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="+Inf"}'
+        values: '0+100x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="400",le="+Inf"}'
+        values: '0+200x60'
+    promql_expr_test:
+      - expr: courier_s1:availability_bad:ratio_30d
+        eval_time: 1h
+        exp_samples:
+          - labels: 'courier_s1:availability_bad:ratio_30d{}'
+            value: 0
+      - expr: courier_s1:latency_bad:ratio_30d
+        eval_time: 1h
+        exp_samples:
+          - labels: 'courier_s1:latency_bad:ratio_30d{}'
+            value: 0
+    alert_rule_test: &quiet
+      - eval_time: 1h
+        alertname: CourierS1AvailabilityBurnRate
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: CourierS1LatencyBurnRate
+        exp_alerts: []
+
+  - name: Перегрузка и медленные ответы в обоих окнах
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200"}'
+        values: '0+99x60'
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="429"}'
+        values: '0+1x60'
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="401"}'
+        values: '0+100x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="300"}'
+        values: '0+75x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="+Inf"}'
+        values: '0+100x60'
+    promql_expr_test:
+      - expr: courier_s1:availability_bad:ratio_30d
+        eval_time: 1h
+        exp_samples:
+          - labels: 'courier_s1:availability_bad:ratio_30d{}'
+            value: 0.01
+      - expr: courier_s1:latency_bad:ratio_30d
+        eval_time: 1h
+        exp_samples:
+          - labels: 'courier_s1:latency_bad:ratio_30d{}'
+            value: 0.25
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: CourierS1AvailabilityBurnRate
+        exp_alerts:
+          - exp_labels: {scenario: S1, severity: page}
+            exp_annotations:
+              summary: S1 — падает доступность приёма координат
+              description: За 1 ч и за 5 мин ошибки превышают 0,72% запросов. Проверьте ответы 429, 5xx и таймауты шлюза.
+      - eval_time: 1h
+        alertname: CourierS1LatencyBurnRate
+        exp_alerts:
+          - exp_labels: {scenario: S1, severity: page}
+            exp_annotations:
+              summary: S1 — растёт задержка приёма координат
+              description: За 1 ч и за 5 мин более 14,4% запросов длятся дольше 300 мс. Проверьте position-ingest и время COMMIT.
+
+  - name: Только короткое окно превышает порог
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200"}'
+        values: '0+100x60'
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="503"}'
+        values: '0x54 0+2x5'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="300"}'
+        values: '0+100x54 5500+75x5'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="+Inf"}'
+        values: '0+100x60'
+    alert_rule_test: *quiet
+
+  - name: Длинное окно ещё выше порога, но последние пять минут в норме
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200"}'
+        values: '0+100x60'
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="0"}'
+        values: '0+2x54 108x5'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="300"}'
+        values: '0+75x54 4150+100x5'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="+Inf"}'
+        values: '0+100x60'
+    alert_rule_test: *quiet
+
+  - name: Счётчики не меняются, запросов нет
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200"}'
+        values: '20x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="300"}'
+        values: '15x60'
+      - series: 'istio_request_duration_milliseconds_bucket{scrape_source="courier-ingress",reporter="source",scenario="S1",response_code="200",le="+Inf"}'
+        values: '20x60'
+    promql_expr_test:
+      - expr: courier_s1:availability_bad:ratio_30d
+        eval_time: 1h
+        exp_samples: []
+      - expr: courier_s1:latency_bad:ratio_30d
+        eval_time: 1h
+        exp_samples: []
+    alert_rule_test: *quiet

@@ -32,8 +32,11 @@ spec:
     metadata:
       labels:
         app: {{ $name }}
+        app.kubernetes.io/part-of: courier
         sidecar.istio.io/inject: "true"
       annotations:
+        prometheus.io/scrape: "false"
+        prometheus.istio.io/merge-metrics: "false"
         sidecar.istio.io/nativeSidecar: "true"
         sidecar.istio.io/proxyCPU: "100m"
         sidecar.istio.io/proxyMemory: "128Mi"
@@ -58,6 +61,8 @@ spec:
               containerPort: {{ $v.port }}
             - name: health
               containerPort: 8081
+            - name: metrics
+              containerPort: 9091
           env:
             - name: SHARD_COUNT
               value: {{ $v.global.shards | quote }}
