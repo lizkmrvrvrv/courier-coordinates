@@ -55,11 +55,14 @@ resource "yandex_kubernetes_cluster" "main" {
   network_id              = yandex_vpc_network.main.id
   service_account_id      = var.cluster_sa
   node_service_account_id = var.node_sa
+  cluster_ipv4_range      = local.pod_cidr
+  service_ipv4_range      = local.service_cidr
   release_channel         = "REGULAR"
 
   master {
-    version   = "1.35"
-    public_ip = false
+    security_group_ids = [yandex_vpc_security_group.kubernetes.id]
+    version            = "1.35"
+    public_ip          = false
     dynamic "master_location" {
       for_each = yandex_vpc_subnet.zone
       content {
@@ -87,8 +90,9 @@ resource "yandex_kubernetes_node_group" "pool" {
       size = 64
     }
     network_interface {
-      subnet_ids = [each.value.id]
-      nat        = false
+      subnet_ids         = [each.value.id]
+      security_group_ids = [yandex_vpc_security_group.kubernetes.id, yandex_vpc_security_group.gateway.id]
+      nat                = false
     }
     container_runtime {
       type = "containerd"
@@ -107,10 +111,11 @@ resource "yandex_kubernetes_node_group" "pool" {
 }
 
 resource "yandex_mdb_postgresql_cluster" "positions" {
-  count       = var.pg.shards
-  name        = "positions-${var.env}-${count.index}"
-  environment = var.env == "prod" ? "PRODUCTION" : "PRESTABLE"
-  network_id  = yandex_vpc_network.main.id
+  count              = var.pg.shards
+  name               = "positions-${var.env}-${count.index}"
+  environment        = var.env == "prod" ? "PRODUCTION" : "PRESTABLE"
+  network_id         = yandex_vpc_network.main.id
+  security_group_ids = [yandex_vpc_security_group.postgres.id]
 
   config {
     version = "16"

@@ -1,0 +1,105 @@
+{{- $hosts := .Values.publishers -}}
+{{- $shards := int (required "pass deploy/values-prod.yaml" .Values.global.shards) -}}
+{{- if or (not .Values.global.production) (lt $shards 1) (ne (len $hosts) $shards) (ne (len (uniq $hosts)) $shards) -}}
+  {{- fail "expected one distinct publisher per production shard" -}}
+{{- end -}}
+{{- range $i, $host := $hosts }}
+{{- $name := printf "positions-%d" $i }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $name }}
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16-standard-trixie
+  bootstrap:
+    initdb:
+      database: positions
+      owner: courier_owner
+  affinity:
+    nodeSelector:
+      workload: postgres
+    tolerations:
+      - key: workload
+        operator: Equal
+        value: postgres
+        effect: NoSchedule
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: topology.kubernetes.io/zone
+  storage:
+    size: 8Ti
+    storageClass: {{ $.Values.storageClass | quote }}
+  resources:
+    requests:
+      cpu: "16"
+      memory: 64Gi
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+    parameters:
+      synchronous_commit: "on"
+      shared_buffers: 16GB
+      max_connections: "300"
+  certificates:
+    serverAltDNSNames:
+      - {{ $name }}.spb.courier.internal
+  managed:
+    roles:
+    {{- range $role := list "ingest" "reader" "analytics" }}
+      - name: {{ $role }}
+        login: true
+        passwordSecret:
+          name: {{ $name }}-{{ $role }}
+    {{- end }}
+    services:
+      additional:
+        # S5 читает применённые данные с локального мастера через роль analytics.
+        - selectorType: rw
+          serviceTemplate:
+            metadata:
+              name: {{ $name }}-analytics
+              annotations:
+                metallb.io/address-pool: dr-private
+            spec:
+              type: LoadBalancer
+              loadBalancerSourceRanges: ["10.41.0.0/16"]
+              ports:
+                - {name: postgres, port: 5432, targetPort: 5432, protocol: TCP}
+  externalClusters:
+    - name: origin
+      connectionParameters:
+        host: {{ required "empty publisher" $host | quote }}
+        port: "6432"
+        dbname: positions
+        user: dr_repl
+        sslmode: verify-full
+        target_session_attrs: read-write
+      sslRootCert:
+        name: yc-ca
+        key: ca.crt
+      password:
+        name: {{ $name }}-source
+        key: password
+{{- if $.Values.subscribe }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Subscription
+metadata:
+  name: {{ $name }}-from-yc
+spec:
+  cluster:
+    name: {{ $name }}
+  dbname: positions
+  name: courier_dr
+  externalClusterName: origin
+  publicationName: courier_dr
+  subscriptionReclaimPolicy: retain
+  parameters:
+    copy_data: "true"
+    synchronous_commit: "on"
+{{- end }}
+{{- end }}

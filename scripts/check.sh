@@ -38,9 +38,9 @@ for env in dev prod; do
   echo "Checking $env"
   values="deploy/values-$env.yaml"
   helm lint deploy -f "$values"
-  helm template courier deploy -n courier -f "$values" --kube-version "$k8s" |
-    kubeconform -strict -summary -kubernetes-version "$k8s" \
-      -schema-location default -schema-location "$schemas"
+  helm template courier deploy -n courier -f "$values" --kube-version "$k8s" > "$tmp/apps-$env.yaml"
+  kubeconform -strict -summary -kubernetes-version "$k8s" \
+    -schema-location default -schema-location "$schemas" "$tmp/apps-$env.yaml"
   helm template istiod istiod --repo "$istio" --version 1.32.1 \
     -n istio-system --kube-version "$k8s" -f "$platform/istiod-$env.yaml" > "$tmp/istiod.yaml"
   helm template istio-ingressgateway gateway --repo "$istio" --version 1.32.1 \
@@ -59,3 +59,38 @@ for env in dev prod; do
   awk '/^---/{deployment=0} /^kind: Deployment$/{deployment=1}
        deployment && /name: .*operator/{found=1} END{exit !found}' "$tmp/monitoring.yaml"
 done
+
+# В резерве нужен локальный PVC. Остальные параметры мониторинга совпадают с prod.
+helm template monitoring kube-prometheus-stack --repo "$prom" --version 95.0.0 \
+  --kube-version "$k8s" -n monitoring -f "$platform/monitoring-values-prod.yaml" \
+  -f "$platform/monitoring-values-dr.yaml" > "$tmp/monitoring-dr.yaml"
+grep -q 'storageClassName: spb-ssd' "$tmp/monitoring-dr.yaml"
+
+# Тот же порядок, что у dr_values из Terraform, без подключения к облаку.
+echo 'publishers:' > "$tmp/publishers.yaml"
+for ((i=0; i<12; ++i)); do
+  echo "  - source-$i.example.com" >> "$tmp/publishers.yaml"
+done
+dr_values=(-f deploy/values-prod.yaml -f "$tmp/publishers.yaml")
+helm lint infra/dr "${dr_values[@]}" --set subscribe=true
+for subscribe in false true; do
+  helm template storage infra/dr "${dr_values[@]}" --set "subscribe=$subscribe" > "$tmp/dr.yaml"
+  test "$(grep -c '^kind: Cluster$' "$tmp/dr.yaml")" -eq 12
+  if [[ "$subscribe" == true ]]; then
+    test "$(grep -c '^kind: Subscription$' "$tmp/dr.yaml")" -eq 12
+  elif grep -q '^kind: Subscription$' "$tmp/dr.yaml"; then
+    exit 1
+  fi
+  kubeconform -strict -summary -schema-location "$schemas" "$tmp/dr.yaml"
+done
+helm template courier deploy -f deploy/values-prod.yaml -f deploy/values-dr.yaml \
+  --kube-version "$k8s" -n courier > "$tmp/apps-dr.yaml"
+for name in DR_TICK_SECONDS DR_ACK_TIMEOUT_MS DR_MAX_LAG_SECONDS; do
+  test "$(grep -c "name: $name" "$tmp/apps-prod.yaml")" -eq 1
+done
+if grep -Eq 'name: DR_' "$tmp/apps-dr.yaml" "$tmp/apps-dev.yaml"; then
+  echo "Dev and DR must work independently of the primary publisher" >&2
+  exit 1
+fi
+kubeconform -strict -summary -kubernetes-version "$k8s" \
+  -schema-location default -schema-location "$schemas" "$tmp/apps-dr.yaml"

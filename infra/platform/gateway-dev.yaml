@@ -3,6 +3,7 @@ service:
   ports:
   - name: https
     port: 443
+    nodePort: 30443
     targetPort: 443
     protocol: TCP
 autoscaling:

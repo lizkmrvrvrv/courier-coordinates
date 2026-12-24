@@ -1,0 +1,7 @@
+# Поверх monitoring-values-prod.yaml в независимом кластере courier-spb.
+prometheus:
+  prometheusSpec:
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: spb-ssd

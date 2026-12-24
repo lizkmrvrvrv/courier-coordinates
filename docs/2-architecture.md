@@ -92,7 +92,7 @@ flowchart TD
 | Сервис чтения (связь 6) | [OpenAPI чтения](../api/position-read.openapi.yaml) |
 | Внешний сервис заказов (связь 7) | [gRPC проверки заказа](../api/orders.proto) |
 | Сервис аналитики (связь 9) | [OpenAPI аналитики](../api/analytics.openapi.yaml) |
-| Основная БД и реплики (связи 3, 4, 5, 8, 10) | [Схема PostgreSQL и запросы](../db/postgres.sql) |
+| Основная БД и реплики (связи 3, 4, 5, 8, 10) | [Схема PostgreSQL](../db/schema.sql) и [запросы](../db/postgres.sql) |
 
 
 ### CONTRACTS

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: courier-dr
+description: Читающие копии prod в независимом кластере Санкт-Петербурга
+type: application
+version: 0.1.0

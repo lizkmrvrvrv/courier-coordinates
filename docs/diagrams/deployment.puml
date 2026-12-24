@@ -8,12 +8,12 @@ Deployment_Node(region, "Россия · ru-central1", "Yandex Cloud VPC") {
   Container(lb, "Network Load Balancer", "Managed", "Статический IP, TCP 443")
   Deployment_Node(k8s, "Managed Kubernetes 1.35", "Региональный control plane") {
     Deployment_Node(zone, "Зона × 3", "ru-central1-a, d, e") {
-      Deployment_Node(workers, "2 worker-узла на зону", "standard-v3 · 16 vCPU, 32 ГиБ каждый") {
+      Deployment_Node(workers, "3 worker-узла на зону", "standard-v3 · 16 vCPU, 32 ГиБ каждый") {
         Container(ingress, "Istio Gateway × 1", "Envoy", "TLS, маршрутизация")
         Container(istiod, "istiod × 1", "Istio", "Конфигурация прокси")
         Container(api, "API Gateway × 4", "Envoy + Istio proxy", "Токен, роль, выбор сервиса")
         Container(write, "position-ingest × 5–6", "Go + Istio proxy", "S1")
-        Container(read, "position-read × 2", "Go + Istio proxy", "S2–S4")
+        Container(read, "position-read × 5", "Go + Istio proxy", "S2–S4")
         Container(report, "analytics × 1", "Go + Istio proxy", "S5")
       }
     }
@@ -30,22 +30,31 @@ Deployment_Node(region, "Россия · ru-central1", "Yandex Cloud VPC") {
       ContainerDb(sync, "Кворумная реплика", "PostgreSQL", "Подтверждение записи")
     }
     Deployment_Node(z3, "Третья зона", "Например, ru-central1-e") {
-      ContainerDb(ro, "Реплика чтения", "PostgreSQL", "Аналитика")
+      ContainerDb(ro, "Локальная реплика", "PostgreSQL", "Резерв при отказе зоны")
     }
   }
 }
-Rel(users, lb, "S1–S5", "HTTPS")
-Rel(lb, ingress, "TCP 443")
+Deployment_Node(spb, "Россия · Санкт-Петербург", "Независимый Kubernetes · 3 зоны") {
+  Container(drApps, "Резервный вход и приложения", "Istio + тот же релиз prod", "9 рабочих узлов, локальные Secret и TLS")
+  ContainerDb(dr, "PostgreSQL 16 × 12 шардов", "CloudNativePG · по 3 узла", "Подписчик для S5, после переключения S1–S5")
+}
+Rel(users, lb, "S1–S5 штатно", "HTTPS")
+Rel(users, drApps, "После переключения DNS", "HTTPS 443")
+Rel(drApps, dr, "Локальные подключения", "SQL/TLS")
+Rel(drApps, orders, "S2 после переключения", "gRPC TLS")
+Rel(lb, ingress, "TCP 443 → NodePort 30443")
 Rel(ingress, api, "HTTP 8080")
 Rel(api, write, "S1", "gRPC 9090")
 Rel(api, read, "S2–S4", "HTTP 8080")
 Rel(api, report, "S5", "HTTP 8080")
 Rel(read, orders, "S2", "gRPC TLS")
-Rel(write, master, "Транзакция", "SQL/TLS")
+Rel(write, master, "COMMIT и проверка позиции слота до ack", "SQL/TLS")
 Rel(read, master, "Чтение", "SQL/TLS")
 Rel(master, sync, "WAL до ack")
 Rel(master, ro, "WAL")
-Rel(report, ro, "Отчет", "SQL/TLS")
+Rel(master, dr, "Асинхронно, шард i → i", "pgoutput / TLS")
+Rel(dr, master, "Подтверждение записи изменений на диск", "Позиция WAL")
+Rel(report, dr, "S5", "SQL/TLS")
 Rel(istiod, ingress, "xDS")
 Rel(op, prom, "Управляет")
 Rel(prom, k8s, "Собирает метрики Kubernetes")

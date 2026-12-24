@@ -63,6 +63,16 @@ spec:
               value: {{ $v.global.shards | quote }}
             - name: DRAIN_TIMEOUT
               value: "65s"
+          {{- with $v.drTickSeconds }}
+            - name: DR_TICK_SECONDS
+              value: {{ . | quote }}
+            - name: DR_ACK_TIMEOUT_MS
+              value: {{ required "missing DR acknowledgement timeout" $v.drAckTimeoutMs | quote }}
+          {{- end }}
+          {{- with $v.drMaxLagSeconds }}
+            - name: DR_MAX_LAG_SECONDS
+              value: {{ . | quote }}
+          {{- end }}
           {{- if eq $name "api-gateway" }}
             - name: INGEST_ADDR
               value: position-ingest:9090
@@ -80,7 +90,7 @@ spec:
               path: /ready
               port: health
             periodSeconds: 2
-            failureThreshold: 1
+            failureThreshold: 3
           lifecycle:
             preStop:
               sleep:

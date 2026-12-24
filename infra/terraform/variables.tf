@@ -19,3 +19,8 @@ variable "node" {
 variable "pg" {
   type = object({ shards = number, preset = string, disk = number })
 }
+variable "dr_egress_cidr" {
+  description = "Private source addresses of the DR subscribers over Cloud Interconnect."
+  type        = string
+  default     = null
+}
