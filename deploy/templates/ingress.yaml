@@ -1,0 +1,34 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: courier
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        credentialName: courier-tls
+      hosts:
+        - {{ .Values.host | quote }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: courier
+spec:
+  hosts:
+    - {{ .Values.host | quote }}
+  gateways:
+    - courier
+  http:
+    - route:
+        - destination:
+            host: api-gateway
+            port:
+              number: 8080
+      timeout: 31s

@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package courier.orders.v1;
+
+service Orders {
+  // S2
+  // Допускают повтор: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
+  // Без повтора: INVALID_ARGUMENT, UNAUTHENTICATED, PERMISSION_DENIED, NOT_FOUND
+  rpc ResolveActiveCourier(ResolveActiveCourierRequest) returns (ResolveActiveCourierResponse);
+}
+
+message ResolveActiveCourierRequest {
+  string order_id = 1; 
+  string customer_id = 2;
+}
+
+message ResolveActiveCourierResponse {
+  string courier_id = 1;
+}

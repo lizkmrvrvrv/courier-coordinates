@@ -1,0 +1,4 @@
+# Контекст courier-spb. Список по номерам шардов из tofu output -json dr_values.
+publishers: []
+storageClass: spb-ssd
+subscribe: false

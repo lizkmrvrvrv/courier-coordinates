@@ -1,0 +1,543 @@
+openapi: 3.0.3
+info:
+  title: API-шлюз
+  version: 1.0.0
+security:
+- bearerAuth: []
+paths:
+  /positions/batch:
+    post:
+      operationId: submitPositions
+      x-scenarios:
+      - S1
+      description: Курьер отправляет от 1 до 500 точек. Для повторной отправки точка сохраняет исходный point_id
+        и все поля. Идентификатор курьера определяется по токену.
+      responses:
+        '200':
+          description: Вся пачка сохранена в двух зонах, включая точки, сохраненные предыдущими запросами.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+        '400':
+          description: Неверные параметры или тело запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен отсутствует или недействителен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Операция недоступна для роли вызывающего.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Превышен лимит запросов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис или его зависимость временно недоступны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Некорректный ответ вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Истек таймаут ответа вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - points
+              properties:
+                points:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Point'
+                  minItems: 1
+                  maxItems: 500
+  /orders/{order_id}/position:
+    get:
+      operationId: getOrderPosition
+      x-scenarios:
+      - S2
+      description: Возвращает позицию курьера для активного заказа клиента. При недоступности проверки возвращает
+        503.
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Position'
+        '400':
+          description: Неверные параметры или тело запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен отсутствует или недействителен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Операция недоступна для роли вызывающего.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Позиция недоступна или заказ нельзя отслеживать.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Превышен лимит запросов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис или его зависимость временно недоступны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Некорректный ответ вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Истек таймаут ответа вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /positions:
+    get:
+      operationId: listAreaPositions
+      x-scenarios:
+      - S3
+      description: Возвращает до 500 позиций в прямоугольнике, отсортированных по courier_id. Нижняя граница
+        каждой координаты не больше верхней.
+      parameters:
+      - name: min_lat
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: max_lat
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: min_lon
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      - name: max_lon
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AreaPosition'
+                maxItems: 500
+        '400':
+          description: Неверные параметры или тело запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен отсутствует или недействителен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Операция недоступна для роли вызывающего.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Превышен лимит запросов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис или его зависимость временно недоступны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Некорректный ответ вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Истек таймаут ответа вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /couriers/{courier_id}/recent-route:
+    get:
+      operationId: getRecentRoute
+      x-scenarios:
+      - S4
+      description: Возвращает точки за последние 30 минут по времени измерения. При отсутствии точек возвращает
+        пустой массив.
+      parameters:
+      - name: courier_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Position'
+        '400':
+          description: Неверные параметры или тело запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен отсутствует или недействителен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Операция недоступна для роли вызывающего.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Превышен лимит запросов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис или его зависимость временно недоступны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Некорректный ответ вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Истек таймаут ответа вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /reports/routes:
+    get:
+      operationId: getRouteReport
+      x-scenarios:
+      - S5
+      description: Период [from, to) задается в пределах хранения истории, from < to. Для kind=route обязателен
+        courier_id. Для kind=zone обязательны четыре границы области, нижние границы не больше верхних.
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - route
+          - zone
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: courier_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: min_lat
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: max_lat
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: min_lon
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      - name: max_lon
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RouteReport'
+                - $ref: '#/components/schemas/ZoneReport'
+        '400':
+          description: Неверные параметры или тело запроса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен отсутствует или недействителен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Операция недоступна для роли вызывающего.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Превышен лимит запросов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис или его зависимость временно недоступны.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Некорректный ответ вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Истек таймаут ответа вышестоящего сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Токен пользователя. Шлюз передает токен соответствующему сервису.
+  schemas:
+    Ack:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ack
+    AreaPosition:
+      type: object
+      required:
+      - courier_id
+      - lat
+      - lon
+      - ts
+      properties:
+        courier_id:
+          type: string
+          format: uuid
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        ts:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    Point:
+      type: object
+      required:
+      - point_id
+      - ts
+      - lat
+      - lon
+      - speed_mps
+      - accuracy_m
+      properties:
+        point_id:
+          type: string
+          format: uuid
+        ts:
+          type: string
+          format: date-time
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        speed_mps:
+          type: number
+          minimum: 0
+        accuracy_m:
+          type: number
+          minimum: 0
+    Position:
+      type: object
+      required:
+      - lat
+      - lon
+      - ts
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        ts:
+          type: string
+          format: date-time
+    RouteReport:
+      type: object
+      required:
+      - kind
+      - points
+      properties:
+        kind:
+          type: string
+          enum:
+          - route
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/Position'
+    ZoneReport:
+      type: object
+      required:
+      - kind
+      - point_count
+      - courier_count
+      properties:
+        kind:
+          type: string
+          enum:
+          - zone
+        point_count:
+          type: integer
+          format: int64
+          minimum: 0
+        courier_count:
+          type: integer
+          format: int64
+          minimum: 0

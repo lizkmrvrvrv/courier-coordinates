@@ -1,0 +1,6 @@
+# Поверх values-prod.yaml. После переключения прием работает без подключения к ru-central1.
+position-ingest:
+  drTickSeconds: null
+  drAckTimeoutMs: null
+analytics:
+  drMaxLagSeconds: null
